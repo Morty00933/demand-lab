@@ -1,0 +1,165 @@
+import unittest
+from datetime import date, timedelta
+
+import numpy as np
+import pandas as pd
+
+from lab import (
+    accounts,
+    annual,
+    dashboard,
+    episodes,
+    factors,
+    inventory,
+    promo,
+    schedule,
+    short_term,
+    weather,
+)
+
+
+class ForecastTests(unittest.TestCase):
+    def test_calendar(self):
+        result = annual.demo()
+        self.assertEqual(result["rows"], 104)
+        self.assertEqual(
+            result["sources"],
+            {"no_history_zero": 52, "observed_13w_median": 1, "observed_lag52": 51},
+        )
+
+    def test_future_rejected(self):
+        frame = pd.DataFrame(
+            {"series_id": ["A"], "week_start": ["2024-01-08"], "value": [100]}
+        )
+        with self.assertRaisesRegex(ValueError, "after as_of"):
+            annual.forecast_lag52_math(frame, frame, annual.RunContext("2024-01-07"))
+
+    def test_partial_week(self):
+        frame = pd.DataFrame(
+            {"series_id": ["A"], "week_start": ["2024-01-01"], "value": [3]}
+        )
+        with self.assertRaisesRegex(ValueError, "воскресеньем"):
+            annual.forecast_lag52_math(frame, frame, annual.RunContext("2024-01-04"))
+
+    def test_missing_prediction(self):
+        frame = pd.DataFrame(
+            {
+                "item_name": ["A", "A"],
+                "date": ["2024-01-01", "2024-01-08"],
+                "orders": [3, 7],
+            }
+        )
+        metrics = annual.fa_by_sku(frame.head(1), frame, expected_grid=frame)
+        self.assertAlmostEqual(annual.weighted_fa(metrics), 0.3)
+        self.assertEqual(metrics.prediction_coverage.iloc[0], 0.5)
+
+    def test_zero_actual(self):
+        f = pd.DataFrame({"item_name": ["A"], "date": ["2024-01-01"], "orders": [0]})
+        m = annual.fa_by_sku(f.assign(orders=10), f)
+        self.assertTrue(np.isnan(annual.weighted_fa(m)))
+        self.assertEqual(m.mae.iloc[0], 10)
+
+    def test_duplicate(self):
+        f = pd.DataFrame({"item_name": ["A"], "date": ["2024-01-01"], "orders": [5]})
+        with self.assertRaises(ValueError):
+            annual.fa_by_sku(pd.concat([f, f]), f)
+
+    def test_ewma(self):
+        dates = pd.date_range("2024-01-01", periods=21)
+        df = pd.DataFrame({"date": dates[:14], "orders": list(range(7)) * 2})
+        np.testing.assert_allclose(
+            short_term.forecast_ewma_same_dow(df, 7, dates[14:]), range(7)
+        )
+
+    def test_tree(self):
+        dates = pd.date_range("2024-01-01", periods=84)
+        y = np.arange(70) % 7
+        first = short_term.predict(y, dates, np.zeros(84))
+        self.assertEqual(len(first), 14)
+        self.assertTrue(np.isfinite(first).all() and (first >= 0).all())
+        np.testing.assert_allclose(first, short_term.predict(y, dates, np.zeros(84)))
+
+    def test_sparse(self):
+        np.testing.assert_allclose(
+            short_term.forecast_croston_sba([0, 5, 0, 5], 2), [2.375] * 2
+        )
+
+    def test_dashboard(self):
+        self.assertEqual(len(dashboard.dataset("B")), 14)
+        with self.assertRaises(ValueError):
+            dashboard.dataset("X")
+
+    def test_promo(self):
+        self.assertEqual(promo.demo()["daily"], [10, 11, 32, 33, 34, 15, 16])
+
+    def test_no_promo_support(self):
+        y = np.ones((1, 21))
+        raw = promo.predict_regimes(
+            y, y * 0, np.ones((1, 7)), np.arange(28) % 7, 21, 21, np.ones((1, 7))
+        )
+        self.assertTrue(np.isnan(raw).all())
+
+
+class PlanningTests(unittest.TestCase):
+    def test_scope(self):
+        a, b = factors.demo().values()
+        self.assertTrue(a["weather"] and a["season"] and b["season"])
+        self.assertFalse(b["weather"] or a["holiday"])
+
+    def test_conflict(self):
+        rules = pd.DataFrame(
+            [["item", "A", "season", v] for v in [True, False]],
+            columns=["scope_type", "scope_key", "factor", "enabled"],
+        )
+        with self.assertRaisesRegex(ValueError, "противоречивые"):
+            factors.resolve_scope_flags(
+                ["A"], rules, pd.DataFrame({"item_id": ["A"]}), {}
+            )
+
+    def test_abc(self):
+        self.assertEqual(
+            accounts.demo()["classes"], dict(zip("ABCDE", ["A", "A", "B", "C", None]))
+        )
+        self.assertIsNone(accounts.accuracy_from_totals(12, 0))
+
+    def test_volume(self):
+        x = schedule.demo()
+        self.assertAlmostEqual(sum(x["days"]), x["weekly"])
+        self.assertEqual(np.flatnonzero(x["days"]).tolist(), [1, 3])
+
+    def test_unknown(self):
+        self.assertEqual(schedule._daily_series({}, [1, 2], {1}), [0, None])
+
+    def test_inventory(self):
+        self.assertEqual(inventory.demo()["balances"], [20, 10, 40, 30, 20, 10, 0])
+
+    def test_no_demand(self):
+        d = date(2024, 1, 1)
+        days = [d, d + timedelta(days=1)]
+        ledger = inventory.Coverage(days, {"A": dict.fromkeys(days, 0)}, {"A": 1}, {})
+        self.assertEqual(ledger.coverage("A", d), float("inf"))
+
+    def test_weather(self):
+        rows = weather.demo()
+        self.assertEqual(rows[0]["precip_mm"], 0)
+        self.assertIsNone(rows[1]["precip_mm"])
+        with self.assertRaises(ValueError):
+            weather.normalize({"time": ["2024-01-01"], "temperature_2m_mean": []})
+
+    def test_frames(self):
+        self.assertEqual(
+            episodes.demo()["open_by_frame"], [True, True, True, True, False]
+        )
+
+    def test_duplicate_frame(self):
+        model = episodes.FactorEpisodes()
+        params = {
+            "sequence": 1,
+            "media_time": 1,
+            "observed_at": 1,
+            "observations": [({"mask": "missing"}, {})],
+        }
+        self.assertEqual(model.observe("A", **params), model.observe("A", **params))
+        self.assertEqual(model.snapshot()["opened"], 1)
+        with self.assertRaises(ValueError):
+            model.observe("A", **{**params, "observations": []})
