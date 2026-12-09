@@ -19,6 +19,20 @@ from lab import (
 
 
 class ForecastTests(unittest.TestCase):
+    def test_unobserved_values_do_not_enter_forecast(self):
+        frame = pd.DataFrame(
+            {
+                "series_id": ["A", "A"],
+                "week_start": ["2023-01-09", "2024-01-01"],
+                "value": [900, 12],
+                "target_observed": ["false", "true"],
+            }
+        )
+        result, _ = annual.forecast_lag52_math(
+            frame, frame.head(1), annual.RunContext("2024-01-07")
+        )
+        self.assertEqual(result.forecast_value.tolist(), [12] * 52)
+
     def test_calendar(self):
         result = annual.demo()
         self.assertEqual(result["rows"], 104)

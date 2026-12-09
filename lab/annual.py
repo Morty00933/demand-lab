@@ -56,13 +56,15 @@ def forecast_lag52_math(
     clean["week_start"] = pd.to_datetime(
         clean["week_start"], errors="raise"
     ).dt.normalize()
-    clean["value"] = pd.to_numeric(clean["value"], errors="raise")
     if clean["week_start"].gt(as_of).any():
         raise ValueError("history contains rows after as_of")
     if clean.week_start.isna().any() or clean.week_start.dt.weekday.ne(0).any():
         raise ValueError("Нужны даты начала недель по понедельникам")
     if clean.duplicated(["series_id", "week_start"]).any():
         raise ValueError("Повтор недели в истории")
+    if "target_observed" in history:
+        clean = clean.loc[observed_mask(history)].copy()
+    clean["value"] = pd.to_numeric(clean["value"], errors="raise")
     if clean["value"].lt(0).any() or not np.isfinite(clean["value"]).all():
         raise ValueError("history values must be finite and nonnegative")
     clean = (
