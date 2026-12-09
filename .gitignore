@@ -11,3 +11,7 @@ output/
 .idea/
 .vscode/
 .DS_Store
+
+.coverage*
+_site/
+htmlcov/

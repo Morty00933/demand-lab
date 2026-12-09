@@ -768,7 +768,7 @@
         draw();
         el("stats").textContent = "Загрузка…";
         try {
-          const res = await fetch("/api/" + el("sku").value);
+          const res = await fetch(document.body.dataset.static ? "./" + el("sku").value + ".json" : "/api/" + el("sku").value);
           if (!res.ok) throw Error();
           const rows = await res.json();
           if (id !== request) return;
