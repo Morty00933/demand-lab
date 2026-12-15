@@ -4,5 +4,7 @@
 !lab/
 !lab/*.py
 !lab/index.html
+!lab/dashboard.css
+!lab/dashboard.js
 !tests/
 !tests/test_lab.py

@@ -2,7 +2,9 @@
 
 [Русский](README.md) · [Open dashboard](https://morty00933.github.io/demand-lab/)
 
-Reproducible examples of short and long horizon forecasts, promotion effects, inventory coverage, allocation, weather features and event grouping. The interactive dashboard compares predicted and observed daily orders for three synthetic products. Filter promotional days to see the metrics change.
+Compare four forecasting methods on three synthetic products across four consecutive 14-day periods. [Rank models](https://morty00933.github.io/demand-lab/#models), inspect individual errors, export daily results and compare LightGBM with a scenario that removes future promotions. Weekday profiles exclude promotional days and use only pre-forecast history. The scenarios illustrate model sensitivity and do not establish causal uplift.
+
+The CLI also covers annual forecasting, allocation, inventory coverage, weather features and event grouping. Run `python pages.py` to build the static dashboard. With the local server running, `node tests/check_web.mjs` checks both API formats and dashboard assets. The optional `node tests/browser.cjs` suite requires Playwright and Google Chrome.
 
 Build with `docker compose build demo`. Run `docker compose run --rm demo annual` or replace annual with all to execute every example. For a local dashboard run `docker compose up --build -d --wait web` and open [localhost](http://127.0.0.1:8765/). Stop with `docker compose down`.
 

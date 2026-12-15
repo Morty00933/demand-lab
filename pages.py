@@ -1,17 +1,19 @@
 """Статическая панель для трёх учебных рядов."""
 
 import json
+import shutil
 from pathlib import Path
 
-from lab.dashboard import dataset
+from lab.dashboard import ASSETS, legacy, report
 
 dest = Path("_site")
 dest.mkdir(exist_ok=True)
-html = Path("lab/index.html").read_text(encoding="utf-8")
-(dest / "index.html").write_text(
-    html.replace("<body>", '<body data-static="yes">'), encoding="utf-8"
-)
+(dest / "review").mkdir(exist_ok=True)
+for name in ASSETS:
+    shutil.copyfile(Path("lab") / name, dest / name)
 for key in "ABC":
-    (dest / (key + ".json")).write_text(
-        json.dumps(dataset(key), allow_nan=False), encoding="utf-8"
-    )
+    periods = report(key)
+    for folder, data in [(dest, legacy(periods[0])), (dest / "review", periods)]:
+        (folder / (key + ".json")).write_text(
+            json.dumps(data, allow_nan=False), encoding="utf-8"
+        )

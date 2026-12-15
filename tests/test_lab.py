@@ -103,6 +103,72 @@ class ForecastTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dashboard.dataset("X")
 
+    def test_dashboard_grid_and_history(self):
+        for key in "ABC":
+            dates, actual, campaign = dashboard.series(key)
+            periods = dashboard.report(key)
+            rows = [r for period in reversed(periods) for r in period["rows"]]
+            self.assertEqual(
+                [r["day"] for r in rows], dates[-56:].strftime("%Y-%m-%d").tolist()
+            )
+            self.assertEqual(dashboard.dataset(key), dashboard.legacy(periods[0]))
+            for period in periods:
+                n = period["history"]
+                self.assertEqual(period["cutoff"], str(dates[n - 1].date()))
+                for j, profile in enumerate(period["profile"]):
+                    sample = actual[:n][(dates[:n].weekday == j) & (campaign[:n] == 0)]
+                    self.assertEqual(profile["count"], len(sample))
+                    self.assertAlmostEqual(
+                        profile["mean"], sample.mean(), delta=0.000051
+                    )
+                for i, row in enumerate(period["rows"]):
+                    self.assertEqual(row["last"], actual[n - 7 + i % 7])
+                    self.assertEqual(
+                        row["average"],
+                        round(float(actual[n - 28 + i % 7 : n : 7].mean()), 1),
+                    )
+                    self.assertEqual(row["promo"], bool(campaign[n + i]))
+                    self.assertEqual(row["actual"], actual[n + i])
+        latest = dashboard.dataset("B")
+        self.assertEqual(sum(r["actual"] for r in latest), 444)
+        self.assertAlmostEqual(sum(r["forecast"] for r in latest), 446.9)
+
+    def test_future_orders_do_not_change_any_prediction(self):
+        dates, actual, campaign = dashboard.series("A")
+        first = dashboard.window(dates, actual, campaign, 154)
+        changed = actual.copy()
+        changed[154:] = 9999
+        other = dashboard.window(dates, changed, campaign, 154)
+        for a, b in zip(first["rows"], other["rows"], strict=True):
+            self.assertNotEqual(a.pop("actual"), b.pop("actual"))
+        self.assertEqual(first, other)
+
+    def test_calendar_scenario_does_not_change_history(self):
+        dates, actual, campaign = dashboard.series("B")
+        w = dashboard.window(dates, actual, campaign, 196)
+        campaign[196:] = 0
+        regular = dashboard.window(dates, actual, campaign, 196)
+        self.assertEqual(w["profile"], regular["profile"])
+        self.assertTrue(any(r["forecast"] != r["without"] for r in w["rows"]))
+        for a, b in zip(w["rows"], regular["rows"], strict=True):
+            self.assertEqual(a["without"], b["forecast"])
+            for key in ("actual", "ewma", "last", "average"):
+                self.assertEqual(a[key], b[key])
+
+    def test_invalid_window(self):
+        dates, actual, campaign = dashboard.series("A")
+        for bad in (
+            actual[:-1],
+            np.append(actual[:-1], np.nan),
+            np.append(actual[:-1], -1),
+        ):
+            with self.assertRaises(ValueError):
+                dashboard.window(dates, bad, campaign, 196)
+        with self.assertRaises(ValueError):
+            dashboard.window(dates.insert(4, dates[4]), actual, campaign, 196)
+        with self.assertRaises(ValueError):
+            dashboard.window(dates, actual, campaign[:-1], 196)
+
     def test_promo(self):
         self.assertEqual(promo.demo()["daily"], [10, 11, 32, 33, 34, 15, 16])
 

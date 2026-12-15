@@ -1,829 +1,115 @@
 <!doctype html>
 <html lang="ru">
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <link rel="icon" href="data:," />
-  <title>Demand Lab · Проверка прогноза</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      color: #242725;
-      background: #fff;
-      font:
-        15px/1.4 "Segoe UI",
-        sans-serif;
-      font-variant-numeric: tabular-nums;
-      --line: #e4e6e3;
-      --dim: #656b67;
-      --accent: #a9441b;
-      --green: #10776c;
-      --orange: #c56529;
-    }
-    svg {
-      display: block;
-      flex-shrink: 0;
-    }
-    aside {
-      width: 237px;
-      height: 100vh;
-      background: #f5f5f2;
-      border-right: 1px solid #e4e5e0;
-      position: fixed;
-      left: 0;
-      top: 0;
-      display: flex;
-      flex-direction: column;
-      padding: 0 12px 14px;
-    }
-    main {
-      margin-left: 237px;
-    }
-    header,
-    .j,
-    .r,
-    .nav,
-    .b,
-    .stat,
-    .tab {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .j {
-      justify-content: space-between;
-    }
-    .r {
-      gap: 10px;
-    }
-    .push {
-      flex: 1;
-    }
-    header {
-      height: 60px;
-      border-bottom: 1px solid var(--line);
-      padding: 0 34px;
-      font-size: 14px;
-      gap: 14px;
-    }
-    .brand {
-      height: 70px;
-      font-size: 22px;
-      letter-spacing: -0.7px;
-      font-weight: 650;
-      padding: 0 10px;
-      display: flex;
-      gap: 10px;
-      align-items: center;
-    }
-    .nav {
-      height: 39px;
-      margin: 1px 0;
-      border-radius: 5px;
-      color: #444944;
-      padding: 0 11px;
-      gap: 12px;
-      font-size: 14.5px;
-      font-weight: 500;
-    }
-    .nav svg {
-      color: #656b66;
-    }
-    .nav.on {
-      background: #e5e6e0;
-      color: #171b18;
-      font-weight: 650;
-    }
-    .nav.on svg {
-      color: #1e2421;
-    }
-    .cap {
-      font-size: 12px;
-      color: #747973;
-      font-weight: 600;
-      letter-spacing: 0.3px;
-      margin: 24px 12px 8px;
-    }
-    .b {
-      height: 37px;
-      justify-content: center;
-      gap: 9px;
-      font-size: 14px;
-      font-weight: 500;
-      border: 1px solid #d6d9d4;
-      background: white;
-      border-radius: 5px;
-      padding: 0 13px;
-      color: #303632;
-      white-space: nowrap;
-    }
-    .primary {
-      background: #252b27;
-      color: white;
-      border-color: #252b27;
-    }
-    .b.plain {
-      border-color: transparent;
-      background: transparent;
-    }
-    .b.on {
-      background: #f1f3ef;
-      border-color: #d8dcd5;
-    }
-    .sub,
-    small {
-      font-size: 13px;
-      color: var(--dim);
-    }
-    .muted {
-      color: var(--dim);
-    }
-    .fine {
-      font-size: 12px;
-      color: var(--dim);
-    }
-    .wrap {
-      padding: 23px 34px 0;
-    }
-    .divider {
-      height: 22px;
-      width: 1px;
-      background: var(--line);
-      margin: 0 4px;
-    }
-    hr {
-      border: 0;
-      border-top: 1px solid var(--line);
-      margin: 18px 0;
-    }
-    .r svg,
-    .j svg {
-      flex-shrink: 0;
-    }
-    h1,
-    h2,
-    h3,
-    p {
-      margin: 0;
-    }
-    h1 {
-      font-size: 29px;
-      font-weight: 630;
-      line-height: 1.24;
-      letter-spacing: -0.85px;
-    }
-    h2 {
-      font-size: 19px;
-      font-weight: 630;
-      letter-spacing: -0.35px;
-    }
-    h3 {
-      font-size: 16px;
-      font-weight: 610;
-    }
-    b {
-      font-weight: 620;
-    }
-    .nav .badge {
-      margin-left: auto;
-      font-size: 12px;
-      color: #767a74;
-    }
-    .key {
-      border: 1px solid #dadcd6;
-      font-size: 12px;
-      border-radius: 4px;
-      padding: 0 5px;
-      color: #696e69;
-    }
-    .face {
-      width: 33px;
-      height: 33px;
-      background: #d6e0d9;
-      color: #2e5144;
-      border-radius: 100%;
-      display: grid;
-      place-items: center;
-      font-size: 13px;
-      font-weight: 650;
-    }
-    .star {
-      color: #bb7121;
-    }
-    .tabs {
-      display: flex;
-      gap: 25px;
-      height: 54px;
-      border-bottom: 1px solid var(--line);
-      align-items: end;
-    }
-    .tab {
-      height: 44px;
-      color: #636862;
-      font-size: 14.5px;
-      font-weight: 500;
-    }
-    .tab.on {
-      box-shadow: inset 0 -2px #252a26;
-      color: #222722;
-      font-weight: 620;
-    }
-    .switch {
-      display: flex;
-      padding: 3px;
-      border-radius: 6px;
-      background: #f0f1ee;
-      font-size: 13.5px;
-    }
-    .switch span {
-      padding: 5px 13px;
-      color: #6b706a;
-    }
-    .switch .on {
-      background: #fff;
-      box-shadow: 0 1px 3px #0002;
-      color: #272b26;
-      border-radius: 4px;
-      font-weight: 600;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14.5px;
-    }
-    th,
-    td {
-      font-weight: 400;
-      text-align: right;
-      padding: 0 14px;
-      height: 47px;
-      border-bottom: 1px solid var(--line);
-      white-space: nowrap;
-    }
-    th {
-      height: 38px;
-      background: #f6f7f5;
-      font-weight: 550;
-      font-size: 13px;
-      color: var(--dim);
-      border-top: 1px solid var(--line);
-    }
-    th:first-child,
-    td:first-child {
-      text-align: left;
-    }
-    .cb {
-      width: 17px;
-      height: 17px;
-      border-radius: 4px;
-      border: 1px solid #c5cac5;
-      display: grid;
-      place-items: center;
-      color: #fff;
-    }
-    .tag {
-      padding: 3px 8px;
-      background: #f0f1ed;
-      border-radius: 4px;
-      font-size: 12px;
-      color: #646861;
-    }
-    .titleline {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-    .e {
-      color: var(--green);
-    }
-    .neg {
-      color: #ab4c25;
-    }
-    .sep {
-      color: #afb1ad;
-      font-size: 16px;
-    }
-    .hint {
-      font-size: 14px;
-      color: #666c67;
-    }
-    .line {
-      display: inline-block;
-      width: 22px;
-      height: 0;
-      border-top: 2.5px solid;
-    }
-    .litem {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      font-size: 14px;
-    }
-    .link {
-      color: #235e53;
-      font-weight: 550;
-      font-size: 14px;
-    }
-
-    button,
-    select {
-      cursor: pointer;
-      font: inherit;
-      background: white;
-      border: 1px solid #d6d9d4;
-      border-radius: 5px;
-      padding: 7px 12px;
-      color: inherit;
-      font-size: 14px;
-    }
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-    .nav:hover,
-    button:hover {
-      background: #eee;
-    }
-    .bar,
-    .legend,
-    #filters {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    main {
-      padding: 0 36px;
-    }
-    header {
-      margin: 0 -36px 22px;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      margin: 22px 0;
-      padding: 16px 0;
-      border-block: 1px solid var(--line);
-    }
-    article {
-      display: grid;
-      gap: 4px;
-      font-size: 14px;
-      color: var(--dim);
-    }
-    article b {
-      font-size: 25px;
-      color: #242725;
-    }
-    .legend {
-      gap: 20px;
-      font-size: 14px;
-    }
-    .legend span {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-    .legend i {
-      width: 21px;
-      border-top: 2.5px solid #263332;
-    }
-    .legend span + span i {
-      border-top: 2.5px dashed #087d74;
-    }
-    .legend span:last-child i {
-      border: 6px solid #fcdfb7;
-    }
-    #chart {
-      width: 100%;
-      margin: 12px 0;
-    }
-    summary {
-      cursor: pointer;
-      font-weight: 600;
-      margin: 22px 0 14px;
-    }
-    #filters {
-      background: #f0f1ee;
-      padding: 3px;
-      border-radius: 5px;
-      gap: 0;
-    }
-    #filters button {
-      background: transparent;
-      border: none;
-    }
-    #filters [aria-pressed="true"] {
-      background: white;
-      box-shadow: 0 1px 3px #0002;
-      font-weight: 600;
-    }
-    aside {
-      overflow: auto;
-    }
-    .nav svg {
-      width: 17px;
-      height: 17px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 1.6;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .text .nav svg {
-      display: none;
-    }
-    dialog {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 28px;
-    }
-    dialog::backdrop {
-      background: #13211644;
-    }
-    dialog label {
-      display: block;
-      margin: 16px 0;
-    }
-    #prefs {
-      background: transparent;
-      border: none;
-    }
-    details {
-      padding-bottom: 36px;
-      overflow: auto;
-    }
-    #stats {
-      min-height: 84px;
-    }
-    .compact td {
-      height: 34px;
-    }
-    @media (max-width: 850px) {
-      aside {
-        width: auto;
-        height: auto;
-        position: static;
-        flex-direction: row;
-        align-items: center;
-        flex-wrap: wrap;
-        padding: 6px;
-      }
-      .brand {
-        height: 40px;
-        font-size: 19px;
-      }
-      .cap,
-      .push {
-        display: none;
-      }
-      .nav {
-        font-size: 13px;
-        gap: 5px;
-        padding: 5px;
-      }
-      .grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 10px;
-      }
-      main {
-        margin: 0;
-        padding: 14px;
-      }
-      header {
-        display: none;
-      }
-      h1 {
-        font-size: 23px;
-      }
-      th,
-      td {
-        font-size: 12px;
-        padding: 0 4px;
-      }
-      #filters button {
-        padding: 7px 10px;
-      }
-      .legend {
-        gap: 12px;
-      }
-    }
-  </style>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demand Lab · Проверка прогноза заказов</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./dashboard.css" />
+    <script defer src="./dashboard.js"></script>
+  </head>
   <body>
     <aside>
       <div class="brand">
-        <svg width="26" height="28" viewBox="0 0 26 28">
-          <path d="M2 25V14H7V25ZM10 25V3H15V25Z" fill="#26302b" />
-          <path d="M18 25V9H23V25Z" fill="#c56529" /></svg
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor">
+          <rect x="1" y="15" width="6" height="10" rx="2" />
+          <rect x="10" y="8" width="6" height="17" rx="2" />
+          <rect x="19" y="1" width="6" height="24" rx="2" /></svg
         >Demand Lab
       </div>
-      <a class="nav on" href="#overview"
-        ><svg viewBox="0 0 24 24">
-          <path d="M3 19V5M3 19H21M6 14l5-6 4 3 6-7" /></svg
-        >Прогноз заказов</a
-      >
-      <a class="nav" href="#detail"
-        ><svg viewBox="0 0 24 24">
-          <path d="M3 4H21V20H3ZM3 10H21M3 15H21M10 4V20" /></svg
-        >Данные по дням</a
-      >
-      <div class="cap">Быстрый выбор</div>
-      <button
-        class="nav"
-        data-key="A"
-        style="border: none; background: transparent"
-      >
-        <svg viewBox="0 0 24 24">
-          <path d="M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10" /></svg
-        >Товар A</button
-      ><button
-        class="nav"
-        data-key="B"
-        style="border: none; background: transparent"
-      >
-        <svg viewBox="0 0 24 24">
-          <path d="M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10" /></svg
-        >Товар B</button
-      ><button
-        class="nav"
-        data-key="C"
-        style="border: none; background: transparent"
-      >
-        <svg viewBox="0 0 24 24">
-          <path d="M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10" /></svg
-        >Товар C
-      </button>
-      <div class="push"></div>
-      <button id="prefs" class="nav">
-        <svg viewBox="0 0 24 24">
-          <path
-            d="M3 21a9 8 0 0 1 18 0M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0"
-          /></svg
-        >Мой профиль
-      </button>
-    </aside>
-    <dialog>
-      <h2>Вид рабочего места</h2>
-      <label
-        ><input type="radio" name="style" value="A" /> А · Значки и текст</label
-      ><label
-        ><input type="radio" name="style" value="B" /> Б · Только текст</label
-      ><label><input id="dense" type="checkbox" /> Компактная таблица</label
-      ><button class="primary" id="done">Готово</button>
-    </dialog>
-    <main id="overview">
-      <header>
-        Анализ <span class="sep">/</span> Проверка модели<span
-          class="push"
-        ></span
-        ><small>Учебная выборка · 14 дней</small>
-      </header>
-      <div class="bar">
-        <div>
-          <h1>Проверка прогноза заказов</h1>
-          <p>15–28 июля 2024 · количество в штуках</p>
-        </div>
-        <label
-          >Товар
-          <select id="sku">
-            <option>A</option>
-            <option>B</option>
-            <option>C</option>
-          </select></label
-        >
+      <nav aria-label="Аналитика"></nav>
+      <div class="products">
+        <small>Быстрый выбор</small> <button data-key="A">Товар A</button
+        ><button data-key="B">Товар B</button
+        ><button data-key="C">Товар C</button>
       </div>
-      <div class="grid" aria-live="polite" id="stats"></div>
-      <section>
-        <div class="bar" style="margin: 0">
-          <div class="legend">
-            <span><i></i>Факт</span><span><i></i>Прогноз</span
-            ><span><i></i>Промо</span>
-          </div>
-          <div id="filters">
-            <button aria-pressed="true" data-filter="all">Все дни</button>
-            <button aria-pressed="false" data-filter="promo">Промо</button>
-            <button aria-pressed="false" data-filter="regular">
-              Без промо
-            </button>
-          </div>
+      <button id="prefs">Мой профиль</button>
+    </aside>
+    <main>
+      <header>
+        <span class="crumb">Анализ <span>/</span> <b id="where"></b></span>
+        <small>Учебные данные</small>
+        <button id="export" disabled>Скачать CSV</button>
+        <button id="theme" aria-label="Сменить тему"></button>
+      </header>
+      <div class="title">
+        <h1></h1>
+        <span id="counter"></span>
+      </div>
+      <div class="toolbar">
+        <select aria-label="Товар" id="sku">
+          <option value="A">Товар A</option>
+          <option value="B" selected>Товар B</option>
+          <option value="C">Товар C</option>
+        </select>
+        <select aria-label="Период проверки" id="period" disabled>
+          <option>Период</option>
+        </select>
+        <select aria-label="Модель прогноза" id="model"></select>
+        <div id="filters" role="group" aria-label="Дни для расчёта">
+          <button data-filter="all">Все дни</button
+          ><button data-filter="promo">Промо</button
+          ><button data-filter="regular">Без промо</button>
         </div>
-        <svg
-          id="chart"
-          role="img"
-          aria-label="Сравнение факта и прогноза по дням. Значения доступны в таблице ниже."
-        ></svg>
-        <small
-          >Точность учитывает абсолютную ошибку каждого дня. Положительное
-          смещение означает завышенный прогноз. Фильтр меняет выборку для
-          расчёта показателей.</small
-        >
-      </section>
-      <details id="detail" open>
-        <summary>Разбор по дням</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Дата</th>
-              <th>Факт</th>
-              <th>Прогноз</th>
-              <th>Ошибка ±</th>
-              <th>FA</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </details>
+      </div>
+      <div id="message" role="status">Загружаем прогноз…</div>
+      <div id="stats" aria-live="polite"></div>
+      <div id="work"></div>
+      <footer hidden>
+        <span id="method"></span
+        ><button id="help">Как считаются показатели?</button>
+      </footer>
     </main>
-    <script>
-      const el = (id) => document.getElementById(id);
-      let data = [],
-        mode = "all",
-        request = 0;
-      const fmt = (x) =>
-        x == null
-          ? "—"
-          : x.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
-      const pct = (x) => (x == null ? "—" : fmt(100 * x) + "%");
-      function accuracy(pred, fact) {
-        if (!Number.isFinite(fact) || fact <= 0 || !Number.isFinite(pred))
-          return null;
-        return Math.max(0, Math.min(1, 1 - Math.abs(pred - fact) / fact));
-      }
-      function draw() {
-        const selected = data.filter(
-          (d) => mode === "all" || d.promo === (mode === "promo"),
-        );
-        const sum = (f) => selected.reduce((a, d) => a + f(d), 0);
-        const actual = sum((d) => d.actual),
-          pred = sum((d) => d.forecast),
-          error = sum((d) => Math.abs(d.actual - d.forecast));
-        el("stats").innerHTML = [
-          ["Факт", fmt(actual)],
-          ["Прогноз", fmt(pred)],
-          ["Точность FA", pct(actual ? Math.max(0, 1 - error / actual) : null)],
-          ["Смещение", pct(actual ? (pred - actual) / actual : null)],
-        ]
-          .map(([k, v]) => "<article>" + k + "<b>" + v + "</b></article>")
-          .join("");
-        el("rows").innerHTML = selected
-          .map(
-            (d) =>
-              "<tr><td>" +
-              d.day.slice(8) +
-              ".07" +
-              (d.promo ? " · промо" : "") +
-              "</td><td>" +
-              d.actual +
-              "</td><td>" +
-              fmt(d.forecast) +
-              "</td><td>" +
-              fmt(d.forecast - d.actual) +
-              "</td><td>" +
-              pct(accuracy(d.forecast, d.actual)) +
-              "</td></tr>",
-          )
-          .join("");
-        const svg = el("chart"),
-          w = Math.max(280, svg.clientWidth),
-          h = w < 560 ? 205 : 265,
-          step = (w - 38) / 14,
-          top =
-            Math.ceil(
-              Math.max(1, ...data.flatMap((d) => [d.actual, d.forecast])) / 4,
-            ) * 4;
-        svg.setAttribute("viewBox", "0 0 " + w + " " + (h + 28));
-        const x = (i) => 30 + (i + 0.5) * step,
-          y = (v) => h - ((h - 14) * v) / top;
-        let html = "";
-        for (let i = 0; i <= 4; i++) {
-          const v = (top * i) / 4;
-          html +=
-            '<path stroke="#e0e6ef" d="M30 ' +
-            y(v) +
-            "H" +
-            w +
-            '"/><text x="0" y="' +
-            (y(v) + 4) +
-            '" font-size="12" fill="#676d67">' +
-            v +
-            "</text>";
-        }
-        data.forEach((d, i) => {
-          if (d.promo)
-            html +=
-              '<rect x="' +
-              (x(i) - step / 2) +
-              '" y="12" width="' +
-              step +
-              '" height="' +
-              (h - 12) +
-              '" fill="#fcdfb7" opacity=".38"/>';
-          html +=
-            '<text x="' +
-            x(i) +
-            '" y="' +
-            (h + 18) +
-            '" text-anchor="middle" fill="#676d67" font-size="11">' +
-            d.day.slice(8) +
-            "</text>";
-        });
-        for (const key of ["actual", "forecast"]) {
-          const color = key === "actual" ? "#263332" : "#087d74";
-          const points = data.map((d, i) => x(i) + "," + y(d[key])).join(" ");
-          html +=
-            '<polyline fill="none" stroke="' +
-            color +
-            '" stroke-width="2.6" stroke-dasharray="' +
-            (key === "actual" ? "none" : "6 4") +
-            '" points="' +
-            points +
-            '"/>';
-          data.forEach((d, i) => {
-            html +=
-              '<circle cx="' +
-              x(i) +
-              '" cy="' +
-              y(d[key]) +
-              '" r="' +
-              (selected.includes(d) ? 4 : 1) +
-              '" fill="' +
-              color +
-              '"><title>' +
-              d.day +
-              " · Факт " +
-              d.actual +
-              " · Прогноз " +
-              fmt(d.forecast) +
-              "</title></circle>";
-          });
-        }
-        svg.innerHTML = html;
-      }
-      async function load() {
-        const id = ++request;
-        data = [];
-        draw();
-        el("stats").textContent = "Загрузка…";
-        try {
-          const res = await fetch(document.body.dataset.static ? "./" + el("sku").value + ".json" : "/api/" + el("sku").value);
-          if (!res.ok) throw Error();
-          const rows = await res.json();
-          if (id !== request) return;
-          data = rows;
-          draw();
-        } catch {
-          if (id === request)
-            el("stats").textContent =
-              "Не удалось получить ряд. Проверьте запуск сервера.";
-        }
-      }
-      el("sku").onchange = load;
-      for (const b of document.querySelectorAll("#filters button"))
-        b.onclick = () => {
-          mode = b.dataset.filter;
-          for (const other of document.querySelectorAll("#filters button"))
-            other.setAttribute("aria-pressed", String(other === b));
-          draw();
-        };
-      const panel = document.querySelector("dialog");
-      function prefs() {
-        const style = localStorage.getItem("lab.menu") === "B" ? "B" : "A";
-        document.querySelector('input[value="' + style + '"]').checked = true;
-        el("dense").checked = localStorage.getItem("lab.dense") === "1";
-        document.body.classList.toggle("text", style === "B");
-        document.body.classList.toggle("compact", el("dense").checked);
-      }
-      prefs();
-      el("prefs").onclick = () => panel.showModal();
-      el("done").onclick = () => {
-        localStorage.setItem("lab.menu", panel.querySelector(":checked").value);
-        localStorage.setItem("lab.dense", Number(el("dense").checked));
-        prefs();
-        panel.close();
-      };
-      for (const b of document.querySelectorAll("[data-key]"))
-        b.onclick = () => {
-          el("sku").value = b.dataset.key;
-          load();
-          location.hash = "overview";
-        };
-      function locate() {
-        el("detail").open = true;
-        document
-          .querySelectorAll("a.nav")
-          .forEach((a) =>
-            a.classList.toggle("on", a.hash === (location.hash || "#overview")),
-          );
-      }
-      window.onhashchange = locate;
-      locate();
-      window.onresize = () => {
-        if (data.length) draw();
-      };
-      load();
-    </script>
+    <dialog id="settings" aria-labelledby="prefTitle">
+      <form method="dialog">
+        <h2 id="prefTitle">Мой профиль</h2>
+        <fieldset>
+          <legend>Тема</legend>
+          <label><input type="radio" name="theme" value="light" />Светлая</label
+          ><label><input type="radio" name="theme" value="dark" />Тёмная</label>
+        </fieldset>
+        <fieldset>
+          <legend>Меню</legend>
+          <label
+            ><input type="radio" name="style" value="A" />Значки и текст</label
+          ><label
+            ><input type="radio" name="style" value="B" />Только текст</label
+          >
+        </fieldset>
+        <label><input id="dense" type="checkbox" />Компактная таблица</label>
+        <div class="actions">
+          <button type="button" id="cancel">Отмена</button
+          ><button class="primary" id="done">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="explain" aria-labelledby="helpTitle">
+      <h2 id="helpTitle">Как читать показатели</h2>
+      <p>
+        Прогноз составлен на 14 дней по истории до начала периода. Все модели
+        проверяются на одних и тех же днях. Фильтр меняет выборку для оценки,
+        график сохраняет период целиком.
+      </p>
+      <p>
+        <b>Ошибка</b> — прогноз минус факт. Плюс означает завышение.
+        <b>MAE</b> — среднее абсолютное отклонение в штуках за день.
+      </p>
+      <p>
+        <b>WAPE</b> — сумма абсолютных ошибок, делённая на сумму факта.
+        <b>FA</b> — 100% минус WAPE, минимум 0%.
+      </p>
+      <p>
+        <b>Смещение</b> — сумма ошибок со знаком, делённая на сумму факта. При
+        нулевой сумме факта относительные показатели не определены.
+      </p>
+      <p>
+        Прогноз округлён до десятых долей штуки перед сравнением. Акция
+        обозначена по календарю, известному до начала расчёта.
+      </p>
+      <form method="dialog" class="actions">
+        <button class="primary">Закрыть</button>
+      </form>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
   </body>
 </html>
