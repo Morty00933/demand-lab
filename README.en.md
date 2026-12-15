@@ -1,6 +1,6 @@
 # Demand Lab
 
-[Русский](README.md) · [Open dashboard](https://morty00933.github.io/demand-lab/)
+[Русский](README.md) · [Open dashboard](https://morty00933.github.io/demand-lab/) · [Watch the 24-second tour](https://morty00933.github.io/Morty00933/demand-tour.mp4)
 
 Compare four forecasting methods on three synthetic products across four consecutive 14-day periods. [Rank models](https://morty00933.github.io/demand-lab/#models), inspect individual errors, export daily results and compare LightGBM with a scenario that removes future promotions. Weekday profiles exclude promotional days and use only pre-forecast history. The scenarios illustrate model sensitivity and do not establish causal uplift.
 
