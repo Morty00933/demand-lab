@@ -14,6 +14,8 @@ ASSETS = {
     "index.html": "text/html",
     "dashboard.css": "text/css",
     "dashboard.js": "text/javascript",
+    "orders.js": "text/javascript",
+    "orders.xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 
 
@@ -144,7 +146,7 @@ def serve():
                 return
             mime, body = cache[self.path]
             self.send_response(200)
-            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Content-Type", mime if self.path.endswith(".xlsx") else mime + "; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()

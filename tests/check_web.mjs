@@ -8,6 +8,7 @@ const html = await page.text();
 for (const [file, mime] of [
   ["dashboard.css", "text/css"],
   ["dashboard.js", "text/javascript"],
+  ["orders.js", "text/javascript"],
 ]) {
   assert.ok(html.includes("./" + file));
   const asset = await fetch(origin + "/" + file);
@@ -17,6 +18,9 @@ for (const [file, mime] of [
   if (file.endsWith(".js")) new Script(source);
 }
 
+const workbook = await fetch(origin + "/orders.xlsx");
+assert.equal(workbook.status, 200);
+assert.ok(workbook.headers.get("content-type").endsWith("spreadsheetml.sheet"));
 for (const key of ["A", "B", "C"]) {
   const response = await fetch(origin + "/api/" + key);
   assert.equal(response.status, 200);

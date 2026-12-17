@@ -8,4 +8,6 @@ The CLI also covers annual forecasting, allocation, inventory coverage, weather 
 
 Build with `docker compose build demo`. Run `docker compose run --rm demo annual` or replace annual with all to execute every example. For a local dashboard run `docker compose up --build -d --wait web` and open [localhost](http://127.0.0.1:8765/). Stop with `docker compose down`.
 
+[Import an Excel workbook](https://morty00933.github.io/demand-lab/#import) using the [single-sheet template](lab/orders.xlsx). Enter 42–2,000 consecutive daily observations of one product, with whole non-negative order quantities. The browser reads the XLSX locally. The dashboard compares three weekday baselines on the last 14 days, ranks them by MAE and uses all available history for a new 14-day forecast. No promotion or availability fields are inferred. Run `node --test tests/orders.test.cjs` with Node.js 24.
+
 The annual example produces 104 item-weeks and FA of 0.7931. No-history fallback is reported separately. See [methods](docs/methods.md) and [tests](tests/test_lab.py).

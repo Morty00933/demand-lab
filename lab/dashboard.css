@@ -852,7 +852,7 @@ input {
   }
   nav {
     display: grid;
-    grid-template-columns: repeat(5, auto);
+    grid-template-columns: repeat(3, auto);
     gap: 0;
     justify-content: space-between;
   }
@@ -869,6 +869,17 @@ input {
     content: "По дням";
     font-size: 12px;
   }
+}
+body[data-view="import"] :is(.toolbar,.products,#stats,#message,#counter,#work,footer,#export) { display:none }
+#local-orders p { max-width:76ch; margin:16px 0 }
+#local-orders .line { flex-wrap:wrap }
+#local-orders h2 { margin:24px 0 12px }
+#local-orders input { max-width:100%; margin-top:8px }
+#local-orders label { max-width:100% }
+#local-orders tbody tr:first-child { color:var(--accent); font-weight:600 }
+#file-note { color:var(--gold) }
+@media (min-width:1121px) and (max-width:1360px) {
+  body[data-theme="dark"] nav a { padding-inline:6px; gap:4px; font-size:14px }
 }
 @media (max-width: 359px) {
   nav a,

@@ -6,5 +6,7 @@
 !lab/index.html
 !lab/dashboard.css
 !lab/dashboard.js
+!lab/orders.js
+!lab/orders.xlsx
 !tests/
 !tests/test_lab.py

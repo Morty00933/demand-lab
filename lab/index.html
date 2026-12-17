@@ -6,6 +6,7 @@
     <title>Demand Lab · Проверка прогноза заказов</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./dashboard.css" />
+    <script defer src="./orders.js"></script>
     <script defer src="./dashboard.js"></script>
   </head>
   <body>
@@ -28,7 +29,7 @@
     <main>
       <header>
         <span class="crumb">Анализ <span>/</span> <b id="where"></b></span>
-        <small>Учебные данные</small>
+        <small id="source">Учебные данные</small>
         <button id="export" disabled>Скачать CSV</button>
         <button id="theme" aria-label="Сменить тему"></button>
       </header>
@@ -55,6 +56,16 @@
       <div id="message" role="status">Загружаем прогноз…</div>
       <div id="stats" aria-live="polite"></div>
       <div id="work"></div>
+      <section id="local-orders" hidden>
+        <p>Один товар, от 42 до 2 000 дней подряд. Файл остаётся в этом окне и удаляется из памяти при обновлении страницы.</p>
+        <div class="line">
+          <label>Файл Excel <input type="file" accept=".xlsx" id="book" /></label>
+          <a class="textAction" href="./orders.xlsx" download>Скачать пример Excel ↓</a>
+        </div>
+        <p class="meta">Один лист до 1 МБ. Столбец A — Дата, B — Заказы в штуках. Даты Excel или ГГГГ-ММ-ДД. Только значения без формул. Не подменяй пропущенные дни нулями.</p>
+        <p role="status" id="file-note"></p>
+        <div id="analysis"></div>
+      </section>
       <footer hidden>
         <span id="method"></span
         ><button id="help">Как считаются показатели?</button>

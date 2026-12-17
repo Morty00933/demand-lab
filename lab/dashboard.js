@@ -23,6 +23,7 @@ const views = {
     "Ритм заказов по дням недели",
     "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 14h2m4 0h2M8 17h2",
   ],
+  import: ["Мой Excel", "Прогноз по своим заказам", "M4 16v4h16v-4M12 16V4M6 10l6-6 6 6"],
 };
 const models = {
   forecast: [
@@ -146,6 +147,8 @@ function setView() {
   const hash = location.hash.slice(1);
   view = Object.hasOwn(views, hash) ? hash : "overview";
   document.body.dataset.view = view;
+  $("local-orders").hidden = view !== "import";
+  $("source").textContent = view === "import" ? "Локальный расчёт" : "Учебные данные";
   document.querySelector("h1").textContent = views[view][1];
   $("where").textContent = views[view][0];
   for (const a of all("nav a")) {
@@ -420,6 +423,7 @@ function season(rows) {
     <p class="note">Фильтр применяется к проверочным дням. История всегда исключает акции. Данных для оценки годовой сезонности недостаточно.</p>`;
 }
 function draw() {
+  if (view === "import") return;
   all("[data-filter]").forEach((b) =>
     b.setAttribute("aria-pressed", b.dataset.filter === mode),
   );
@@ -564,6 +568,10 @@ $("export").onclick = () => {
       ];
     }),
   );
+  downloadCsv(header, rows, `demand-${$("sku").value}-${model}-${mode}-${rows[0][1]}-${rows.at(-1)[1]}.csv`);
+};
+
+function downloadCsv(header, rows, filename) {
   const csv = [header, ...rows]
     .map((row) =>
       row
@@ -575,10 +583,44 @@ $("export").onclick = () => {
   a.href = URL.createObjectURL(
     new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
   );
-  a.download = `demand-${$("sku").value}-${model}-${mode}-${rows[0][1]}-${rows.at(-1)[1]}.csv`;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+$("book").onchange = async (e) => {
+  const input = e.target, file = input.files[0];
+  if (!file) return;
+  input.disabled = true;
+  const out = $("analysis"), note = $("file-note");
+  out.replaceChildren();
+  note.textContent = "Проверяю даты и объёмы…";
+  try {
+    if (!/\.xlsx$/i.test(file.name) || file.size > 1048576) throw Error("Выбери книгу XLSX до 1 МБ.");
+    const rows = await orderLab.read(await file.arrayBuffer());
+    const { best, next, scores, rec, total } = orderLab.analyze(rows);
+    const volume = sum(next,d => d.values[best.k]);
+    const columns = ["Дата", ...scores.map(s => s.name)];
+    const result = next.map(d => [d.day, ...scores.map(s => d.values[s.k])]);
+    const tr = cells => "<tr>" + cells.map(v => "<td>" + v + "</td>").join("") + "</tr>";
+    out.innerHTML = `<h2>Проверка с ${rows.at(-14).day} по ${rows.at(-1).day}</h2>
+      <p>История — ${rows.length} дн. По первым ${rows.length-14} дням рассчитал прогноз на последние 14. Факт на проверке — ${fmt(total)} шт. Сравнение по средней абсолютной ошибке.</p>` +
+      table(["Метод", "MAE, шт.", "FA", "Смещение", "Ошибка объёма, шт."],
+        scores.map(s => tr([s.name, fmt(s.mae), pct(s.fa), pct(s.bias,true), signed(s.error)])).join("")) +
+      `<p>${rec} Причину отклонения по двум столбцам установить нельзя.</p>
+      <div class="line"><h2>Следующие 14 дней · ${fmt(volume)} шт.</h2><button id="save-orders">Скачать прогноз CSV</button></div>
+      <p>Метод с минимальной MAE — ${best.name}. Будущий прогноз использует всю историю. Заказы считаются отдельно по каждому дню недели. Промо и остатки в расчёт не входят.</p>` +
+      table(columns, result.map(([d,...vs]) => tr([d,...vs.map(fmt)])).join(""));
+    $("save-orders").onclick = () => downloadCsv(columns, result, "orders-" + next[0].day + ".csv");
+    note.textContent = "";
+  } catch (error) {
+    note.textContent = error.message;
+  } finally {
+    input.disabled = false;
+    input.value = "";
+  }
 };
+
 function read(key) {
   try {
     return localStorage.getItem("lab." + key);

@@ -185,6 +185,13 @@ const origin = "http://127.0.0.1:8765/";
     await p.unrouteAll({ behavior: "wait" });
     await p.reload();
     await wait("#stats b");
+    await nav("import");
+    await p.locator("#book").setInputFiles("lab/orders.xlsx");
+    await wait("#save-orders");
+    assert.equal(await p.locator("#analysis table").last().locator("tbody tr").count(), 14);
+    await p.locator("#book").setInputFiles({name:"error.xlsx", mimeType:"application/octet-stream", buffer:Buffer.from("not a workbook")});
+    await p.waitForFunction(() => document.getElementById("file-note").textContent.includes("формат"));
+    assert.equal(await p.locator("#save-orders").count(),0);
     const inspect = async () => {
       const info = await p.evaluate(() => [
         innerWidth,
@@ -203,7 +210,7 @@ const origin = "http://127.0.0.1:8765/";
       for (const theme of ["light", "dark"]) {
         if ((await p.getAttribute("body", "data-theme")) !== theme)
           await click("#theme");
-        for (const k of ["overview", "models", "promo", "season", "detail"]) {
+        for (const k of ["overview", "models", "promo", "season", "detail", "import"]) {
           await p.evaluate((k) => {
             document.querySelector('nav [href="#' + k + '"]').click();
           }, k);
