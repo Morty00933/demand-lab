@@ -1,7 +1,7 @@
 // Run against the local demo in an isolated browser context.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
-const origin = "http://127.0.0.1:8765/";
+const origin = `http://127.0.0.1:${Number(process.env.DEMO_PORT || 8765)}/`;
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -58,11 +58,12 @@ const origin = "http://127.0.0.1:8765/";
                   (n) => n.textContent,
                 ),
                 document.querySelectorAll("tbody tr").length,
+                Array.from(document.querySelectorAll("#chart g[data-day]"),el => el.dataset.day),
               ]);
             }
         return out;
       });
-      for (const [a, b, m, metrics, n] of results) {
+      for (const [a, b, m, metrics, n, dates] of results) {
         const rows = ws[a].rows.filter(
           (row) => m === "all" || (m === "promo") === row.promo,
         );
@@ -77,6 +78,7 @@ const origin = "http://127.0.0.1:8765/";
           (pred / fact - 1) * 100,
         ];
         assert.equal(n, rows.length);
+        assert.deepEqual(dates,rows.map(r=>r.day));
         metrics.forEach((v, i) =>
           assert.ok(
             Math.abs(parseFloat(v.replace(",", ".")) - need[i]) <= 0.050001,
@@ -101,6 +103,8 @@ const origin = "http://127.0.0.1:8765/";
     assert.equal(await p.getAttribute(".chosen", "data-day"), "2024-07-21");
     await nav("models");
     await click('[data-pool="1"]');
+    assert.equal(await p.locator("#chart g[data-day]").count(),56);
+    assert.equal(await p.innerText("#counter"),"56 из 56 дней");
     await sel("compare", "average");
     assert.equal(await p.locator("#chart polyline").count(), 3);
     await click('[data-filter="promo"]');
@@ -112,9 +116,25 @@ const origin = "http://127.0.0.1:8765/";
       .trim()
       .split(/\r?\n/);
     assert.equal(csv.length, 13);
-    assert.ok(csv.every((row) => row.split(";").length === 14));
+    assert.ok(csv.every((row) => row.split(";").length === 15));
+    const lines = csv.slice(1).map(row => row.split(";"));
+    assert.deepEqual(lines.map(row=>row[1]),await p.locator("#chart g[data-day]").evaluateAll(nodes=>nodes.map(n=>n.dataset.day)));
+    const actual = lines.reduce((s,row)=>s+Number(row[3]),0);
+    const predicted = lines.reduce((s,row)=>s+Number(row[5].replace(",",".")),0);
+    const abs = lines.reduce((s,row)=>s+Math.abs(Number(row[6].replace(",","."))),0);
+    const metrics = await p.locator("#stats b").allTextContents();
+    [actual,predicted,100*(1-abs/actual),100*(predicted/actual-1)].forEach((value,i)=>{
+      assert.ok(Math.abs(value-parseFloat(metrics[i].replace(",",".")))<0.050001);
+    });
+    await click("#chart g[data-day]");
+    await wait(".sheet");
+    assert.equal(await p.inputValue("#period"),"3");
+    assert.equal(await p.getAttribute(".chosen","data-day"),lines[0][1]);
+    await sel("period",0);
     await nav("promo");
     assert.equal(await p.locator("#chart polyline").count(), 3);
+    await sel("scenario","shifted");
+    assert.match(await p.innerText(".sheet"), /Акция на день позже/);
     await sel("model", "last");
     assert.equal(await p.locator("#chart polyline").count(), 2);
     await click('button[data-model="forecast"]');
@@ -188,6 +208,13 @@ const origin = "http://127.0.0.1:8765/";
     await nav("import");
     await p.locator("#book").setInputFiles("lab/orders.xlsx");
     await wait("#save-orders");
+    await sel("excel-days",56);
+    const check = p.waitForEvent("download");
+    await click("#save-check");
+    const checked = require("node:fs").readFileSync(await (await check).path(),"utf8").trim().split(/\r?\n/);
+    assert.equal(checked.length,57);
+    assert.equal(new Set(checked.slice(1).map(row=>row.split(";")[1])).size,4);
+    await sel("excel-days",14);
     assert.equal(await p.locator("#analysis table").last().locator("tbody tr").count(), 14);
     await p.locator("#book").setInputFiles({name:"error.xlsx", mimeType:"application/octet-stream", buffer:Buffer.from("not a workbook")});
     await p.waitForFunction(() => document.getElementById("file-note").textContent.includes("формат"));

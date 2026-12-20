@@ -50,12 +50,19 @@ def window(dates, actual, campaign, stop):
     if not np.isin(calendar, [0, 1]).all():
         raise ValueError("Неизвестный признак акции")
     fact = actual[stop:end]
-    if not np.isfinite(fact).all() or (fact < 0).any() or (fact % 1 != 0).any():
+    if (
+        not np.isfinite(actual[:end]).all()
+        or (actual[:end] < 0).any()
+        or (actual[:end] % 1 != 0).any()
+    ):
         raise ValueError("Нужны целые неотрицательные заказы")
     tree = predict(history, dates[:end], calendar, HORIZON)
     without = calendar.copy()
     without[stop:] = 0
     regular = predict(history, dates[:end], without, HORIZON)
+    delayed = without.copy()
+    delayed[stop + 1 :] = calendar[stop:-1]
+    shifted = predict(history, dates[:end], delayed, HORIZON)
     smooth = forecast_ewma_same_dow(
         pd.DataFrame({"date": dates[:stop], "orders": history}), HORIZON, future
     )
@@ -73,17 +80,17 @@ def window(dates, actual, campaign, stop):
         )
     rows = []
     for i, dt in enumerate(future):
-        values = (tree[i], smooth[i], last[i], average[i], regular[i])
+        values = (tree[i], smooth[i], last[i], average[i], regular[i], shifted[i])
         if not np.isfinite(values).all() or min(values) < 0:
             raise ValueError("Некорректный результат прогноза")
         rows.append(
             {
                 "day": dt.date().isoformat(),
-                "actual": int(actual[stop + i]),
+                "actual": int(fact[i]),
                 "promo": bool(calendar[stop + i]),
                 **dict(
                     zip(
-                        ("forecast", "ewma", "last", "average", "without"),
+                        ("forecast", "ewma", "last", "average", "without", "shifted"),
                         (round(float(x), 1) for x in values),
                         strict=True,
                     )
@@ -146,14 +153,17 @@ def serve():
                 return
             mime, body = cache[self.path]
             self.send_response(200)
-            self.send_header("Content-Type", mime if self.path.endswith(".xlsx") else mime + "; charset=utf-8")
+            self.send_header(
+                "Content-Type",
+                mime if self.path.endswith(".xlsx") else mime + "; charset=utf-8",
+            )
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(body)
 
     with ThreadingHTTPServer(
-        (os.getenv("DEMO_BIND", "127.0.0.1"), 8765), Handler
+        (os.getenv("DEMO_BIND", "127.0.0.1"), int(os.getenv("DEMO_PORT", "8765"))), Handler
     ) as server:
-        print("http://127.0.0.1:8765", flush=True)
+        print(f"http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()

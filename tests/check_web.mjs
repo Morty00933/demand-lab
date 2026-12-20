@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Script } from "node:vm";
 
-const origin = "http://127.0.0.1:8765";
+const origin = `http://127.0.0.1:${Number(process.env.DEMO_PORT || 8765)}`;
 const page = await fetch(origin);
 assert.equal(page.status, 200);
 const html = await page.text();
@@ -60,6 +60,7 @@ for (const key of ["A", "B", "C"]) {
         "ewma",
         "average",
         "without",
+        "shifted",
       ]) {
         assert.ok(Number.isFinite(d[field]) && d[field] >= 0);
       }

@@ -113,7 +113,7 @@ function validPeriods(periods) {
             Number.isInteger(d.actual) &&
             date(d.day).getTime() === start + (i + 1) * 86400000 &&
             typeof d.promo === "boolean" &&
-            [d.actual, d.without, ...keys.map((k) => d[k])].every(num),
+            [d.actual, d.without, d.shifted, ...keys.map((k) => d[k])].every(num),
         )
       );
     })
@@ -127,7 +127,9 @@ let periods = [],
   view = "overview";
 const current = () => periods[Number($("period").value)];
 const match = (d) => mode === "all" || d.promo === (mode === "promo");
-const selectedRows = () => current().rows.filter(match);
+const pooled = () => view === "models" && pool;
+const windows = () => pooled() ? periods.slice().reverse() : [current()];
+const selectedRows = () => windows().flatMap(w => w.rows.filter(match));
 const nav = document.querySelector("nav");
 nav.innerHTML = Object.entries(views)
   .map(([id, [name, , path]]) => `<a href="#${id}">${icon(path)}${name}</a>`)
@@ -235,7 +237,7 @@ function plot(title, extra) {
 function chart() {
   const svg = $("chart");
   if (!svg) return;
-  const rows = current().rows,
+  const rows = selectedRows(),
     w = svg.clientWidth;
   const h = w < 550 ? 198 : view === "detail" ? 208 : 242;
   const step = (w - 36) / rows.length,
@@ -252,7 +254,7 @@ function chart() {
       "2 4",
     ]);
   if (view === "promo" && model === "forecast")
-    series.push(["without", "Без акции", "extra", "2 4"]);
+    series.push([scenario, alternatives[scenario], "extra", "2 4"]);
   const values = rows.flatMap((d) => series.map(([k]) => d[k]));
   const unit = Math.max(
     1,
@@ -269,8 +271,9 @@ function chart() {
       html += `<rect x="${left}" y="12" width="${step + 0.2}" height="${h - 12}" fill="var(--promo)"/>`;
     if (view === "detail" && d.day === selected)
       html += `<path stroke="var(--accent)" d="M${x(i)} 10V${h}" stroke-dasharray="4 3"/>`;
-    if (w > 410 || i % 2 === 0 || i === 13)
-      html += `<text x="${x(i)}" y="${h + 19}" text-anchor="middle">${d.day.slice(-2)}${w > 550 && (i === 0 || d.day.endsWith("-01")) ? " " + label(d.day).split(" ")[1] : ""}</text>`;
+    const showMonth = mode !== "all" || pooled();
+    if (i % Math.max(1, Math.ceil((showMonth ? 50 : 22) / step)) === 0)
+      html += `<text x="${Math.min(w-18,x(i))}" y="${h + 19}" text-anchor="middle">${showMonth ? d.day.slice(5).split("-").reverse().join(".") : d.day.slice(-2)}</text>`;
   });
   for (let n = low; n <= high; n += unit) {
     html += `<path d="M30 ${y(n)}H${w}" stroke="var(--line)"/><text x="21" y="${y(n) + 4}" text-anchor="end">${n}</text>`;
@@ -307,7 +310,7 @@ function chart() {
           0,
           Math.min(
             w - tip.offsetWidth,
-            x(i) + (i < 7 ? 12 : -12 - tip.offsetWidth),
+            x(i) + (i < rows.length/2 ? 12 : -12 - tip.offsetWidth),
           ),
         ) + "px";
     };
@@ -325,7 +328,7 @@ function chart() {
 let compare = "ewma",
   pool = false;
 function comparison(rows) {
-  const sample = pool ? periods.flatMap((w) => w.rows).filter(match) : rows;
+  const sample = rows;
   const ranking = keys
     .map((k) => [k, metrics(sample, k)])
     .sort((a, b) => a[1].mae - b[1].mae);
@@ -340,7 +343,7 @@ function comparison(rows) {
   return `<div class="line"><h2>По средней ошибке · ${sample.length} дн.</h2>
     <div class="switch"><button data-pool="0" aria-pressed="${!pool}">Выбранный период</button><button data-pool="1" aria-pressed="${pool}">Все 4 периода</button></div></div>
     ${table(["Модель", "Прогноз, шт.", "FA", "WAPE", "Смещение", "MAE, шт."], items)}
-    <p class="note">${pool ? "Сводная таблица объединяет четыре последовательных прогноза по 14 дней. Показатели вверху и график относятся к выбранному периоду. " : ""}Нажмите на модель, чтобы разобрать её прогноз.</p>
+    <p class="note">${pool ? "Четыре последовательных прогноза по 14 дней. После каждого периода обновляется история. " : ""}Нажмите на модель, чтобы разобрать её прогноз.</p>
     <div class="line"><h3>Сравнить ${models[model][0]} с другой моделью</h3>
     <select id="compare" aria-label="Вторая модель">${keys
       .filter((k) => k !== model)
@@ -368,6 +371,8 @@ function detail(rows) {
   <div class="line"><button data-step="-1" ${d === rows[0] ? "disabled" : ""}>← Назад</button><button data-step="1" ${d === rows.at(-1) ? "disabled" : ""}>Далее →</button></div></div>
   <p class="note">${models[model][1]}</p></section></div>`;
 }
+const alternatives = {without: "Без акции", shifted: "Акция на день позже"};
+let scenario = "without";
 function promo() {
   const data = current().rows;
   const groups = [data.filter((d) => d.promo), data.filter((d) => !d.promo)];
@@ -385,15 +390,17 @@ function promo() {
     twins.length && twins.every(Boolean)
       ? mean(campaign, (d) => d.actual) - mean(twins, (d) => d.actual)
       : null;
-  const effect = sum(data, (d) => d.forecast - d.without);
+  const filtered = selectedRows();
+  const effect = sum(filtered, (d) => d[scenario] - d.forecast);
   return `<div class="line"><h2>Сравнение за весь период</h2><span class="meta">В среднем за день</span></div>
     ${table(["Дни", "Кол-во", "Факт, шт.", "Прогноз, шт.", "FA", "Смещение", "MAE, шт."], lines)}
-    ${plot("Заказы, шт.", model === "forecast" ? "Без акции" : "")}
+    ${model === "forecast" ? `<div class="line"><h3>Сценарий LightGBM</h3><select id="scenario" aria-label="Сценарий промо">${Object.entries(alternatives).map(([k,v])=>`<option value="${k}" ${scenario===k ? "selected" : ""}>${v}</option>`).join("")}</select></div>` : ""}
+    ${plot("Заказы, шт.", model === "forecast" ? alternatives[scenario] : "")}
     <div class="sheet"><h2>Что меняется в дни акции</h2>
     <p>${observed == null ? "Нет сопоставимых дней для сравнения." : `Разница в факте — <b>${signed(observed)} шт. в день</b> по сравнению с теми же днями недели без акции. Это наблюдение по ${campaign.length} парам дней, само по себе оно не доказывает эффект акции.`}</p>
     ${
       model === "forecast"
-        ? `<p>Если убрать из календаря будущую акцию, LightGBM прогнозирует <b>${fmt(sum(data, (d) => d.without))} шт.</b> за 14 дней. Разница с календарём акций составляет <b>${signed(effect)} шт.</b> за весь период, включая последующие дни.</p>`
+        ? `<p>${alternatives[scenario]} · ${filtered.length} дн. по фильтру. Прогноз <b>${fmt(sum(filtered, (d) => d[scenario]))} шт.</b> Изменение к плану <b>${signed(effect)} шт.</b> Факт и выделение промодней соответствуют исходному календарю. ${scenario === "shifted" ? "Переносим только будущие дни акции. Последний день при переносе выходит за границу расчёта." : ""}</p>`
         : `<p>У выбранной модели нет признака акции. <button data-model="forecast" class="textAction">Показать сценарий LightGBM без акции</button></p>`
     }</div>`;
 }
@@ -432,12 +439,14 @@ function draw() {
     w = current(),
     m = metrics(rows, model);
   if (!rows.some((d) => d.day === selected)) selected = rows[0]?.day;
-  $("counter").textContent = `${rows.length} из ${w.rows.length} дней`;
+  $("counter").textContent = `${rows.length} из ${pooled() ? 56 : w.rows.length} дней`;
+  $("period").disabled = pooled();
   $("export").title =
     view === "models" && pool
       ? "Все четыре периода по фильтру"
       : "Выбранный период по фильтру";
-  $("method").textContent =
+  $("method").textContent = pooled() ?
+    `${label(windows()[0].rows[0].day)} – ${label(periods[0].rows.at(-1).day)} · 4 прогноза по 14 дней` :
     `Данные по ${label(w.cutoff)} · ${w.history} дней истории · 14 дней прогноза`;
   $("stats").innerHTML = [
     ["Факт, шт.", fmt(m.fact)],
@@ -450,7 +459,7 @@ function draw() {
   $("export").disabled = !rows.length;
   if (!rows.length) {
     $("stats").textContent = "Нет дней по фильтру";
-    $("work").textContent = "Выберите другой фильтр.";
+    $("work").innerHTML = 'Выберите другой фильтр.' + (view === 'models' ? '<button data-pool="0">Выбранный период</button><button data-pool="1">Все 4 периода</button>' : '');
     return;
   }
   switch (view) {
@@ -476,6 +485,7 @@ function draw() {
   chart();
 }
 function chooseDay(day) {
+  if (pooled()) $("period").value = String(periods.findIndex(w => w.rows.some(r => r.day === day)));
   selected = day;
   if (view !== "detail") location.hash = "detail";
   else {
@@ -507,6 +517,11 @@ $("work").onclick = (e) => {
   draw();
 };
 $("work").onchange = (e) => {
+  if (e.target.id === "scenario") {
+    scenario = e.target.value;
+    draw();
+    $("scenario").focus({preventScroll:true});
+  }
   if (e.target.id === "compare") {
     compare = e.target.value;
     draw();
@@ -547,9 +562,9 @@ $("export").onclick = () => {
     ...keys.map((k) => models[k][0]),
     "LightGBM без акции",
     "Срез",
+    "LightGBM при переносе акции на день",
   ];
-  const list =
-    view === "models" && pool ? periods.slice().reverse() : [current()];
+  const list = windows();
   const rows = list.flatMap((w) =>
     w.rows.filter(match).map((d) => {
       const a = metrics([d], model).fa;
@@ -565,6 +580,7 @@ $("export").onclick = () => {
         ...keys.map((k) => d[k]),
         d.without,
         w.cutoff,
+        d.shifted,
       ];
     }),
   );
@@ -594,25 +610,19 @@ $("book").onchange = async (e) => {
   input.disabled = true;
   const out = $("analysis"), note = $("file-note");
   out.replaceChildren();
+  $("excel-period").hidden = true;
+  $("excel-days").onchange = null;
   note.textContent = "Проверяю даты и объёмы…";
   try {
     if (!/\.xlsx$/i.test(file.name) || file.size > 1048576) throw Error("Выбери книгу XLSX до 1 МБ.");
     const rows = await orderLab.read(await file.arrayBuffer());
-    const { best, next, scores, rec, total } = orderLab.analyze(rows);
-    const volume = sum(next,d => d.values[best.k]);
-    const columns = ["Дата", ...scores.map(s => s.name)];
-    const result = next.map(d => [d.day, ...scores.map(s => d.values[s.k])]);
-    const tr = cells => "<tr>" + cells.map(v => "<td>" + v + "</td>").join("") + "</tr>";
-    out.innerHTML = `<h2>Проверка с ${rows.at(-14).day} по ${rows.at(-1).day}</h2>
-      <p>История — ${rows.length} дн. По первым ${rows.length-14} дням рассчитал прогноз на последние 14. Факт на проверке — ${fmt(total)} шт. Сравнение по средней абсолютной ошибке.</p>` +
-      table(["Метод", "MAE, шт.", "FA", "Смещение", "Ошибка объёма, шт."],
-        scores.map(s => tr([s.name, fmt(s.mae), pct(s.fa), pct(s.bias,true), signed(s.error)])).join("")) +
-      `<p>${rec} Причину отклонения по двум столбцам установить нельзя.</p>
-      <div class="line"><h2>Следующие 14 дней · ${fmt(volume)} шт.</h2><button id="save-orders">Скачать прогноз CSV</button></div>
-      <p>Метод с минимальной MAE — ${best.name}. Будущий прогноз использует всю историю. Заказы считаются отдельно по каждому дню недели. Промо и остатки в расчёт не входят.</p>` +
-      table(columns, result.map(([d,...vs]) => tr([d,...vs.map(fmt)])).join(""));
-    $("save-orders").onclick = () => downloadCsv(columns, result, "orders-" + next[0].day + ".csv");
-    note.textContent = "";
+    const picker = $("excel-days");
+    picker.value = "14";
+    picker.options[1].disabled = rows.length < 84;
+    picker.onchange = () => showOrders(rows, Number(picker.value));
+    showOrders(rows, 14);
+    $("excel-period").hidden = false;
+    note.textContent = rows.length < 84 ? "Для четырёх периодов нужно минимум 84 дня истории." : "";
   } catch (error) {
     note.textContent = error.message;
   } finally {
@@ -620,6 +630,29 @@ $("book").onchange = async (e) => {
     input.value = "";
   }
 };
+
+function showOrders(rows, horizon) {
+    const out = $("analysis");
+    const { best, next, scores, rec, total, backtest } = orderLab.analyze(rows, horizon);
+    const volume = sum(next,d => d.values[best.k]);
+    const columns = ["Дата", ...scores.map(s => s.name)];
+    const result = next.map(d => [d.day, ...scores.map(s => d.values[s.k])]);
+    const tr = cells => "<tr>" + cells.map(v => "<td>" + v + "</td>").join("") + "</tr>";
+    out.innerHTML = `<div class="line"><h2>Проверка с ${rows.at(-horizon).day} по ${rows.at(-1).day}</h2><button id="save-check">Скачать проверку CSV</button></div>
+      <p>История до первого прогноза — ${rows.length-horizon} дн. ${horizon === 56 ? "Четыре прогноза по 14 дней с обновлением истории перед каждым." : "Один прогноз на 14 дней."} Факт на проверке — ${fmt(total)} шт. Сравнение по средней абсолютной ошибке.</p>` +
+      table(["Метод", "MAE, шт.", "FA", "Смещение", "Ошибка объёма, шт."],
+        scores.map(s => tr([s.name, fmt(s.mae), pct(s.fa), pct(s.bias,true), signed(s.error)])).join("")) +
+      `<p>${rec} Причину отклонения по двум столбцам установить нельзя.</p>
+      <div class="line"><h2>Следующие 14 дней · ${fmt(volume)} шт.</h2><button id="save-orders">Скачать прогноз CSV</button></div>
+      <p>Метод с минимальной MAE — ${best.name}. Будущий прогноз использует всю историю. Заказы считаются отдельно по каждому дню недели. Промо и остатки в расчёт не входят.</p>` +
+      table(columns, result.map(([d,...vs]) => tr([d,...vs.map(fmt)])).join(""));
+    $("save-orders").onclick = () => downloadCsv(columns, result, "orders-" + next[0].day + ".csv");
+    $("save-check").onclick = () => downloadCsv(
+      ["Дата", "Срез", "Факт", ...columns.slice(1)],
+      backtest.map((d,i)=>[d.day,rows.at(-horizon-1+14*Math.floor(i/14)).day,rows.at(i-horizon).actual,...scores.map(s=>d.values[s.k])]),
+      "check-" + backtest[0].day + ".csv"
+    );
+}
 
 function read(key) {
   try {

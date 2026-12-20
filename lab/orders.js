@@ -116,20 +116,26 @@ const orderLab = (() => {
       return {day:iso(start + day*(i+1)), values:values.map(x=>Math.round(x*10)/10)};
     });
   }
-  function analyze(rows) {
-    const train = rows.slice(0, -14), fact = rows.slice(-14);
-    const backtest = forecast(train);
+  function analyze(rows, horizon = 14) {
+    if (![14,56].includes(horizon) || rows.length < 28 + horizon)
+      fail("Для проверки за " + horizon + " дней нужны ещё 28 дней истории до неё.");
+    if (!rows.every(d => Number.isSafeInteger(d.actual) && d.actual >= 0))
+      fail("Для каждого дня нужен подтверждённый объём заказов.");
+    const fact = rows.slice(-horizon);
+    const backtest = [];
+    for (let remaining = horizon; remaining > 0; remaining -= 14)
+      backtest.push(...forecast(rows.slice(0, -remaining)));
     const total = fact.reduce((s,d) => s+d.actual,0);
     const scores = names.map((name, k) => {
       const diffs = backtest.map((d,i) => d.values[k] - fact[i].actual);
       const absolute = diffs.reduce((s,v) => s + Math.abs(v),0);
       const error = diffs.reduce((s,v) => s+v,0);
-      return {name, k, mae:absolute/14, fa:total ? Math.max(0,1-absolute/total) : null,
+      return {name, k, mae:absolute/horizon, fa:total ? Math.max(0,1-absolute/total) : null,
         bias:total ? error/total : null, error};
     }).sort((a,b) => a.mae-b.mae);
     const best = scores[0];
     const next = forecast(rows);
-    const rec = !total ? "За последние 14 дней нет заказов. Уточни листинг и наличие до планирования." :
+    const rec = !total ? "На проверке нет заказов. Уточни листинг и наличие до планирования." :
       Math.abs(best.bias)>0.05 ? "Смещение выше 5% по модулю. Проверь акции и изменения ассортимента перед применением." :
       "Смещение в пределах 5%. Повтори проверку на другом периоде перед применением.";
     return {next, scores, rec, total, best, backtest};

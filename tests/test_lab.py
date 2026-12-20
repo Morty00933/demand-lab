@@ -155,12 +155,28 @@ class ForecastTests(unittest.TestCase):
             for key in ("actual", "ewma", "last", "average"):
                 self.assertEqual(a[key], b[key])
 
+    def test_shifted_promo_preserves_training_and_never_wraps(self):
+        dates, actual, campaign = dashboard.series("B")
+        campaign[196:] = 0
+        campaign[[196, 209]] = 1
+        w = dashboard.window(dates, actual, campaign, 196)
+        campaign[196:] = 0
+        campaign[197] = 1
+        shifted = dashboard.window(dates, actual, campaign, 196)
+        self.assertEqual(w["profile"], shifted["profile"])
+        self.assertTrue(any(r["forecast"] != r["shifted"] for r in w["rows"]))
+        for a, b in zip(w["rows"], shifted["rows"], strict=True):
+            self.assertEqual(a["shifted"], b["forecast"])
+            for key in ("actual", "ewma", "last", "average", "without"):
+                self.assertEqual(a[key], b[key])
+
     def test_invalid_window(self):
         dates, actual, campaign = dashboard.series("A")
         for bad in (
             actual[:-1],
             np.append(actual[:-1], np.nan),
             np.append(actual[:-1], -1),
+            np.append([1.5], actual[1:]),
         ):
             with self.assertRaises(ValueError):
                 dashboard.window(dates, bad, campaign, 196)

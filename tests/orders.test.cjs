@@ -51,3 +51,28 @@ test("Training cannot see the last 14 days. They affect scores and the future", 
     assert.ok(score.mae>0);
   }
 });
+
+test("Four rolling windows share the same final 14 days and never fill missing actuals", () => {
+  const rows = Array.from({length:84}, (_,i) => [45351+i,20+i%11]);
+  const data = validate([["Дата","Заказы"], ...rows]);
+  const pooled = analyze(data,56);
+  assert.equal(pooled.backtest.length,56);
+  assert.deepEqual(pooled.backtest.slice(-14), analyze(data).backtest);
+  assert.deepEqual(pooled.next, analyze(data).next);
+  for (const score of pooled.scores) {
+    const errors = pooled.backtest.map((r,i) => r.values[score.k] - data[28+i].actual);
+    const actual = data.slice(-56).reduce((s,d) => s+d.actual,0);
+    const abs = errors.reduce((s,n)=>s+Math.abs(n),0);
+    assert.equal(score.mae,abs/56);
+    assert.equal(score.fa,1-abs/actual);
+    assert.equal(score.bias,errors.reduce((s,n)=>s+n,0)/actual);
+  }
+  assert.throws(() => analyze(data.slice(1),56));
+  assert.throws(() => analyze(data,28));
+  data[28].actual=9999;
+  const changed=analyze(data,56);
+  assert.deepEqual(changed.backtest.slice(0,14),pooled.backtest.slice(0,14));
+  assert.notDeepEqual(changed.backtest.slice(14,28),pooled.backtest.slice(14,28));
+  data[28].actual=null;
+  assert.throws(()=>analyze(data,56));
+});
